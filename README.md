@@ -22,7 +22,7 @@ Crie um arquivo `.env` na raiz:
 VITE_API_BASE_URL=http://localhost:3000
 ```
 
-Se `VITE_API_BASE_URL` não for definida, a aplicação usa `http://localhost:3000`. Todos os dados vêm da API; a aplicação não acessa o Supabase diretamente.
+Se `VITE_API_BASE_URL` não for definida, a aplicação usa `http://localhost:3000`. Todos os dados vêm da API do Quadra Connect.
 
 ## Executar
 

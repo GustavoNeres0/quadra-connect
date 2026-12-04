@@ -6,8 +6,7 @@ export interface CreateReservationPayload {
   startTime: string; // ISO datetime, ex: "2026-06-20T14:00:00.000Z"
   endTime: string;   // ISO datetime
   isSplit?: boolean;
-  totalPrice?: number;
-  bailPaid?: boolean;
+  // Preço e caução não são enviados: a API calcula o preço pelo valor/hora da quadra.
 }
 
 export const reservationsApi = {

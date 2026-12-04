@@ -43,6 +43,8 @@ export interface Unit {
   pricePerHour: string; // a API retorna como string (Decimal do Prisma)
   requiresConfirmation: boolean;
   bailValue: string | null;
+  openTime?: string | null; // "HH:mm"; sem horário = qualquer hora
+  closeTime?: string | null; // "00:00" = meia-noite
   createdAt: string;
   updatedAt: string;
 }

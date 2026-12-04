@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { ptBR } from "date-fns/locale";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,9 +14,12 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { BottomNav } from "@/components/BottomNav";
-import { ArrowLeft, Clock, Users, DollarSign, Loader2 } from "lucide-react";
-import { unitsApi, categoriesApi, reservationsApi, ApiError, type Unit, type Category, type BusySlot } from "@/lib/api";
-import { dayBounds, formatBusySlot, hasConflict } from "@/lib/availability";
+import { ArrowLeft, Clock, DollarSign, Loader2 } from "lucide-react";
+import {
+  unitsApi, categoriesApi, reservationsApi, ApiError, ReservationStatus,
+  type Unit, type Category, type BusySlot,
+} from "@/lib/api";
+import { dayBounds, formatBusySlot, hasConflict, isWithinOpeningHours } from "@/lib/availability";
 
 const BookingPage = () => {
   const [searchParams] = useSearchParams();
@@ -31,7 +35,6 @@ const BookingPage = () => {
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [startTime, setStartTime] = useState("");
   const [duration, setDuration] = useState("1");
-  const [numPlayers, setNumPlayers] = useState("2");
   const [busy, setBusy] = useState<BusySlot[]>([]);
   const [loadingBusy, setLoadingBusy] = useState(false);
 
@@ -97,6 +100,10 @@ const BookingPage = () => {
   const conflict = selectedRange
     ? hasConflict(busy, selectedRange.start, selectedRange.end)
     : false;
+  const inPast = selectedRange ? selectedRange.start.getTime() <= Date.now() : false;
+  const outsideHours =
+    selectedRange && unit ? !isWithinOpeningHours(unit, selectedRange.start, selectedRange.end) : false;
+  const hasOpeningHours = Boolean(unit?.openTime && unit?.closeTime);
 
   const categoryName = useMemo(
     () => categories.find((c) => c.id === unit?.categoryId)?.name ?? "Outro",
@@ -123,13 +130,16 @@ const BookingPage = () => {
 
     setSubmitting(true);
     try {
-      await reservationsApi.create({
+      const created = await reservationsApi.create({
         unitId: unit.id,
         startTime: start.toISOString(),
         endTime: end.toISOString(),
-        totalPrice: calculateTotalPrice(),
       });
-      toast({ title: "Reserva confirmada!", description: "Sua reserva foi realizada com sucesso." });
+      toast(
+        created.status === ReservationStatus.PENDING
+          ? { title: "Reserva enviada!", description: "Aguardando a confirmação do dono da quadra." }
+          : { title: "Reserva confirmada!", description: "Sua reserva foi realizada com sucesso." }
+      );
       navigate("/reservations");
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Erro ao confirmar reserva";
@@ -184,11 +194,16 @@ const BookingPage = () => {
             <h2 className="text-xl font-bold">Detalhes da Reserva</h2>
             <div className="space-y-2">
               <Label>Selecione a Data</Label>
-              <Calendar mode="single" selected={date} onSelect={setDate} disabled={(date) => date < new Date()} className="rounded-md border" />
+              <Calendar mode="single" locale={ptBR} selected={date} onSelect={setDate} disabled={(day) => day < new Date(new Date().setHours(0, 0, 0, 0))} className="rounded-md border" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="startTime"><Clock className="w-4 h-4 inline mr-2" />Horário de Início</Label>
               <Input id="startTime" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="h-12" />
+              {hasOpeningHours && (
+                <p className="text-sm text-muted-foreground">
+                  Funcionamento: {unit!.openTime} às {unit!.closeTime}
+                </p>
+              )}
               <div className="text-sm" data-testid="busy-slots">
                 {loadingBusy ? (
                   <span className="text-muted-foreground">Verificando horários...</span>
@@ -205,6 +220,16 @@ const BookingPage = () => {
                   Esse horário já está ocupado. Escolha outro horário ou duração.
                 </p>
               )}
+              {inPast && (
+                <p className="text-sm text-destructive" role="alert">
+                  Esse horário já passou. Escolha um horário futuro.
+                </p>
+              )}
+              {outsideHours && (
+                <p className="text-sm text-destructive" role="alert">
+                  A quadra funciona das {unit!.openTime} às {unit!.closeTime}.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="duration">Duração (horas)</Label>
@@ -218,16 +243,12 @@ const BookingPage = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="numPlayers"><Users className="w-4 h-4 inline mr-2" />Número de Jogadores</Label>
-              <Input id="numPlayers" type="number" min="1" max="20" value={numPlayers} onChange={(e) => setNumPlayers(e.target.value)} className="h-12" />
-            </div>
             <div className="pt-4 border-t">
               <div className="flex justify-between items-center mb-6">
                 <span className="text-lg font-medium">Total</span>
                 <span className="text-2xl font-bold text-primary">R$ {calculateTotalPrice().toFixed(2)}</span>
               </div>
-              <Button onClick={handleReservation} disabled={submitting || conflict} className="w-full h-12 bg-accent hover:bg-accent/90">
+              <Button onClick={handleReservation} disabled={submitting || conflict || inPast || outsideHours} className="w-full h-12 bg-accent hover:bg-accent/90">
                 {submitting ? "Confirmando..." : "Confirmar Reserva"}
               </Button>
             </div>

@@ -1,4 +1,4 @@
-import { dayBounds, formatBusySlot, hasConflict } from '@/lib/availability';
+import { dayBounds, formatBusySlot, hasConflict, isWithinOpeningHours } from '@/lib/availability';
 
 const slot = (start: string, end: string) => ({
   startTime: start,
@@ -57,5 +57,30 @@ describe('formatBusySlot', () => {
   it('formata o intervalo como HH:MM – HH:MM', () => {
     const text = formatBusySlot(slot('2026-12-01T18:00:00.000Z', '2026-12-01T19:30:00.000Z'));
     expect(text).toMatch(/^\d{2}:\d{2} – \d{2}:\d{2}$/);
+  });
+});
+
+describe('isWithinOpeningHours', () => {
+  const unit = { openTime: '08:00', closeTime: '22:00' };
+  const at = (h: number, m = 0) => new Date(2026, 11, 1, h, m);
+
+  it('aceita horário dentro do funcionamento', () => {
+    expect(isWithinOpeningHours(unit, at(8), at(9, 30))).toBe(true);
+  });
+
+  it('recusa início antes da abertura', () => {
+    expect(isWithinOpeningHours(unit, at(7, 30), at(8, 30))).toBe(false);
+  });
+
+  it('recusa fim depois do fechamento', () => {
+    expect(isWithinOpeningHours(unit, at(21, 30), at(22, 30))).toBe(false);
+  });
+
+  it('fechamento 00:00 aceita até a meia-noite', () => {
+    expect(isWithinOpeningHours({ openTime: '18:00', closeTime: '00:00' }, at(23), at(24))).toBe(true);
+  });
+
+  it('sem horário cadastrado aceita qualquer hora', () => {
+    expect(isWithinOpeningHours({ openTime: null, closeTime: null }, at(3), at(4))).toBe(true);
   });
 });
