@@ -7,7 +7,11 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { BottomNav } from "@/components/BottomNav";
 import { useToast } from "@/hooks/use-toast";
-import { unitsApi, categoriesApi, ApiError, type Unit, type Category } from "@/lib/api";
+import {
+  unitsApi, categoriesApi, reservationsApi, profileApi, ApiError, ReservationStatus,
+  type Unit, type Category, type Reservation,
+} from "@/lib/api";
+import { formatHours, reservationStats } from "@/lib/reservation-stats";
 
 const quickCategories = [
   { label: "Futebol", emoji: "⚽" },
@@ -34,17 +38,23 @@ const Home = () => {
 
   const [units, setUnits] = useState<Unit[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [customerName, setCustomerName] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [unitsData, categoriesData] = await Promise.all([
+        const [unitsData, categoriesData, reservationsData, customer] = await Promise.all([
           unitsApi.list(),
           categoriesApi.list(),
+          reservationsApi.listMine(),
+          profileApi.customer(),
         ]);
         setUnits(unitsData);
         setCategories(categoriesData);
+        setReservations(reservationsData);
+        setCustomerName(customer.name);
       } catch (err) {
         const message = err instanceof ApiError ? err.message : "Erro ao carregar quadras";
         toast({ variant: "destructive", title: "Erro", description: message });
@@ -59,6 +69,13 @@ const Home = () => {
     categories.find((c) => c.id === categoryId)?.name ?? "Outro";
 
   const popularUnits = units.slice(0, 3);
+  const stats = reservationStats(reservations);
+  const nextUnit = stats.next ? units.find((u) => u.id === stats.next!.unitId) : undefined;
+  const firstName = customerName.split(" ")[0];
+  const formatDay = (iso: string) =>
+    new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const formatTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -68,14 +85,13 @@ const Home = () => {
           <div className="flex items-center justify-between mb-6">
             <div>
               <p className="text-white/70 text-sm">Bem-vindo de volta 👋</p>
-              {/* TODO: trocar "Usuário" pelo nome real via profileApi.customer() */}
-              <h1 className="text-2xl font-bold">Usuário</h1>
+              <h1 className="text-2xl font-bold">{firstName || "\u00a0"}</h1>
             </div>
             <Avatar
               className="w-12 h-12 border-2 border-white/50 cursor-pointer"
               onClick={() => navigate("/profile")}
             >
-              <AvatarFallback className="bg-white/20 text-white font-bold">U</AvatarFallback>
+              <AvatarFallback className="bg-white/20 text-white font-bold">{firstName[0] ?? ""}</AvatarFallback>
             </Avatar>
           </div>
 
@@ -110,7 +126,6 @@ const Home = () => {
         </Card>
 
         {/* Stats */}
-        {/* TODO: substituir valores fixos por dados reais de reservationsApi.listMine() (Passo 9) */}
         <div className="grid grid-cols-2 gap-4">
           <Card className="border-0 shadow-sm bg-primary/5">
             <CardContent className="p-4 flex items-center gap-3">
@@ -118,7 +133,7 @@ const Home = () => {
                 <Calendar className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-foreground">3</p>
+                <p className="text-2xl font-bold text-foreground">{stats.thisMonth}</p>
                 <p className="text-xs text-muted-foreground">Reservas este mês</p>
               </div>
             </CardContent>
@@ -129,7 +144,7 @@ const Home = () => {
                 <TrendingUp className="w-5 h-5 text-success" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-foreground">12h</p>
+                <p className="text-2xl font-bold text-foreground">{formatHours(stats.hoursPlayed)}</p>
                 <p className="text-xs text-muted-foreground">Horas jogadas</p>
               </div>
             </CardContent>
@@ -137,7 +152,6 @@ const Home = () => {
         </div>
 
         {/* Próxima Reserva */}
-        {/* TODO: substituir pelo dado real (próxima reserva futura) na integração de Reservations.tsx (Passo 9) */}
         <div>
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-bold text-foreground">Próxima Reserva</h2>
@@ -145,26 +159,50 @@ const Home = () => {
               Ver todas <ChevronRight className="w-4 h-4" />
             </Button>
           </div>
-          <Card className="border-l-4 border-l-accent shadow-sm">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-semibold text-foreground">Arena Sport Center</h3>
-                  <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
-                    <MapPin className="w-3.5 h-3.5" /> Rua das Flores, 123
-                  </p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <Badge variant="secondary" className="text-xs">Futebol</Badge>
-                    <span className="text-xs text-muted-foreground">14/08 • 18:00 - 19:00</span>
+          {stats.next && nextUnit ? (
+            <Card
+              className="border-l-4 border-l-accent shadow-sm cursor-pointer"
+              onClick={() => navigate("/reservations")}
+            >
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold text-foreground">{nextUnit.name}</h3>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
+                      <MapPin className="w-3.5 h-3.5" /> {nextUnit.address}
+                    </p>
+                    <div className="flex items-center gap-2 mt-2">
+                      <Badge variant="secondary" className="text-xs">{categoryName(nextUnit.categoryId)}</Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {formatDay(stats.next.startTime)} • {formatTime(stats.next.startTime)} - {formatTime(stats.next.endTime)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-lg font-bold text-primary">R$ {Number(stats.next.totalPrice).toFixed(2)}</p>
+                    {stats.next.status === ReservationStatus.CONFIRMED ? (
+                      <Badge className="bg-success/10 text-success border-0 text-xs mt-1">Confirmada</Badge>
+                    ) : (
+                      <Badge className="bg-orange-500/10 text-orange-600 border-0 text-xs mt-1">Pendente</Badge>
+                    )}
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-lg font-bold text-primary">R$ 120,00</p>
-                  <Badge className="bg-success/10 text-success border-0 text-xs mt-1">Confirmada</Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="shadow-sm">
+              <CardContent className="p-4 flex items-center justify-between gap-4">
+                <p className="text-sm text-muted-foreground">
+                  {loading ? "Carregando..." : "Você não tem reservas futuras."}
+                </p>
+                {!loading && (
+                  <Button size="sm" className="bg-accent hover:bg-accent/90" onClick={() => navigate("/search")}>
+                    Reservar
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Quadras Populares */}

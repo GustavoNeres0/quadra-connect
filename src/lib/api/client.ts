@@ -85,7 +85,7 @@ export async function apiRequest<T = unknown>(path: string, options: Options = {
 
   if (!response.ok) {
     const message =
-      (isJson && data && typeof data === "object" && (data as any).message) ||
+      (isJson && data && typeof data === "object" && (data as { message?: string | string[] }).message) ||
       `Erro ${response.status}: ${response.statusText}`;
     throw new ApiError(Array.isArray(message) ? message.join(", ") : message, response.status, data);
   }

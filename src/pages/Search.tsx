@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search as SearchIcon, MapPin, Share2, Copy, Check, MessageCircle, Loader2 } from "lucide-react";
+import { Search as SearchIcon, MapPin, Share2, Copy, Check, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -232,10 +232,6 @@ const Search = () => {
                             </div>
                           </DialogContent>
                         </Dialog>
-                        <Button variant="outline" size="icon" className="border-primary text-primary hover:bg-primary hover:text-primary-foreground"
-                          onClick={() => navigate(`/chat?courtId=${court.id}&courtName=${encodeURIComponent(court.name)}`)}>
-                          <MessageCircle className="w-4 h-4" />
-                        </Button>
                         <Button className="bg-accent hover:bg-accent/90" onClick={() => handleReserve(court.id)}>
                           Reservar Quadra
                         </Button>
