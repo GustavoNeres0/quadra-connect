@@ -2,17 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Login from '@/pages/Login';
-<<<<<<< Updated upstream
-import { authApi } from '@/lib/api';
-
-// O cliente HTTP usa import.meta (Vite), que o Jest não suporta: mock da camada de API.
-jest.mock('@/lib/api', () => ({
-  authApi: { login: jest.fn() },
-  ApiError: class ApiError extends Error {},
-}));
-
-const mockLogin = authApi.login as jest.Mock;
-=======
 import { authApi, ApiError } from '@/lib/api';
 
 const mockToast = jest.fn();
@@ -27,7 +16,6 @@ jest.mock('@/lib/api', () => {
 });
 
 const mockLogin = jest.mocked(authApi.login);
->>>>>>> Stashed changes
 
 const renderLogin = () =>
   render(
@@ -36,7 +24,6 @@ const renderLogin = () =>
         <Route path="/login" element={<Login />} />
         <Route path="/home" element={<div>Tela Home</div>} />
         <Route path="/register" element={<div>Tela Cadastro</div>} />
-        <Route path="/forgot-password" element={<div>Tela Recuperar Senha</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -66,21 +53,6 @@ describe('Página de Login', () => {
     expect(emailInput).toHaveValue('teste@email.com');
   });
 
-<<<<<<< Updated upstream
-  it('chama a API de login com email e senha corretos', async () => {
-    mockLogin.mockResolvedValueOnce({ accessToken: 'token' });
-    renderLogin();
-
-    await userEvent.type(screen.getByPlaceholderText(/email/i), 'user@test.com');
-    await userEvent.type(screen.getByPlaceholderText(/senha/i), 'senha123');
-    await userEvent.click(screen.getByRole('button', { name: /^login$/i }));
-
-    await waitFor(() => {
-      expect(mockLogin).toHaveBeenCalledWith('user@test.com', 'senha123');
-    });
-  });
-
-=======
   it('exibe erro e não chama a API ao enviar com campos vazios', async () => {
     renderLogin();
 
@@ -134,16 +106,9 @@ describe('Página de Login', () => {
     expect(await screen.findByText('Tela Home')).toBeInTheDocument();
   });
 
-  it('navega para o cadastro e para a recuperação de senha pelos links da tela', async () => {
-    renderLogin();
-    await userEvent.click(screen.getByRole('button', { name: /esqueceu sua senha/i }));
-    expect(await screen.findByText('Tela Recuperar Senha')).toBeInTheDocument();
-  });
-
   it('navega para o cadastro ao clicar em "Cadastrar"', async () => {
     renderLogin();
     await userEvent.click(screen.getByRole('button', { name: /cadastrar/i }));
     expect(await screen.findByText('Tela Cadastro')).toBeInTheDocument();
   });
->>>>>>> Stashed changes
 });

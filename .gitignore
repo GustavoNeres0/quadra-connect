@@ -36,4 +36,4 @@ test-results/
 # Python
 __pycache__/
 *.pyc
-.pytest_cache/
+.pytest_cache/coverage
